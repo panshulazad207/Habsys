@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icon-180.png?v=199">
 <link rel="icon" type="image/png" href="icon-192.png?v=199">
 <style>
-/* ===== Habsys 3.3.0: habit difficulty, new XP and saver rules, 7-day streak repair, habit mastery. 3.2.0: Aurora premium look (colours, buttons, streak, tab bar; block at the end of this style). Earlier: 3.1.0 Surprise bonus (a rare lucky tick) and the Perfect day chest. Everything else as in 3.0.6 ===== */
+/* ===== Habsys 3.4.0: losing a chain of 2+ days costs XP (and can drop a level), Max level on the profile card, a live title from your current longest chain, a full-screen Streak broken moment with Repair or Rebuild. 3.3.0: habit difficulty, new XP and saver rules, 7-day streak repair, habit mastery. 3.2.0: Aurora premium look (colours, buttons, streak, tab bar; block at the end of this style). Earlier: 3.1.0 Surprise bonus (a rare lucky tick) and the Perfect day chest. Everything else as in 3.0.6 ===== */
 .chest{position:relative;width:96px;height:96px;margin:0 auto}
 .chest svg{width:96px;height:96px;overflow:visible;filter:drop-shadow(0 6px 18px rgba(255,200,90,.35))}
 .chest .lid{transform-origin:10px 30px;animation:chestLid .9s .25s cubic-bezier(.3,1.4,.5,1) forwards}
@@ -1002,6 +1002,22 @@ h2.sec::before{width:4px;height:22px;background:linear-gradient(180deg,#f3dfb2,#
 .repair{margin:10px 0 12px;align-self:flex-start;display:inline-flex;align-items:center;gap:7px}
 .repair svg{width:16px;height:16px}
 .actions .btn:disabled{opacity:.4}
+/* ===== 3.4.0: Streak broken screen, Max level ===== */
+.mom.brk{--r1:#ff8f7e;--r2:#a3243a;--rg:rgba(255,90,90,.55)}
+.brk-fl{position:relative;z-index:1;width:150px;height:170px;overflow:visible;filter:drop-shadow(0 0 22px rgba(255,90,90,.35))}
+.brk-fl .fo{fill:#4b5069}.brk-fl .fi{fill:#2b2f44}
+.brk-fl .crack{fill:none;stroke:var(--r1);stroke-width:.7;stroke-linecap:round;stroke-linejoin:round}
+.mom.brk.boom .brk-fl{animation:brkShake .7s ease both}
+@keyframes brkShake{0%{transform:scale(1.14)}15%{transform:translateX(-9px) rotate(-4deg)}30%{transform:translateX(8px) rotate(3deg)}45%{transform:translateX(-6px) rotate(-2deg)}60%{transform:translateX(4px)}100%{transform:none}}
+.brk-act{display:flex;flex-direction:column;align-items:center;gap:10px}
+.brk-rows{display:grid;gap:8px;width:100%;max-height:34vh;overflow:auto;margin:0 0 8px;text-align:left}
+.brk-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-radius:16px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14)}
+.brk-n{min-width:0}
+.brk-n b{display:block;font-family:var(--body);font-weight:700;font-size:15px;color:#fff}
+.brk-n small{display:block;margin-top:2px;font-size:12.5px;line-height:1.35;color:rgba(255,255,255,.66)}
+.p-lv .p-max{display:block;margin-top:3px;font-family:var(--body);font-style:normal;font-weight:700;font-size:10.5px;letter-spacing:.14em;color:rgba(255,255,255,.62)}
+.pf-stats{grid-template-columns:repeat(4,1fr)}
+.pf-st b{font-size:24px}
 </style>
 </head>
 <body>
@@ -1056,7 +1072,7 @@ h2.sec::before{width:4px;height:22px;background:linear-gradient(180deg,#f3dfb2,#
 'use strict';
 
 /* ============ constants ============ */
-const APP_VERSION = '3.3.0';
+const APP_VERSION = '3.4.0';
 // 2.5.0: Friends. These two values come from your free Firebase project (they are an address, not a password).
 // While they still say PASTE..., the Friends tab explains that it is not switched on yet and the rest of the app works as before.
 const FB_API_KEY = 'AIzaSyCCW0tJgzxmgOoOf304Q6elV-D18ZyH0AM', FB_PROJECT = 'habsys-9977a';
@@ -1074,6 +1090,8 @@ const DIFF = {e:{name:'Easy', xp:1, q:0.5, sv:false}, m:{name:'Medium', xp:2, q:
 const DIFF_LOCK = 30;       // days before a difficulty can be changed again
 const SAVER_MAX = 5;        // most savers held (savers you already had above this are kept)
 const SAVER_BACK = 7;       // a saver can repair a missed day up to this many days back
+// 3.4.0: XP lost when a chain of 2 or more days ends = the habit's tick XP x (LOSS_BASE + chain length, at most LOSS_CAP).
+const LOSS_BASE = 4, LOSS_CAP = 10;
 const SAVER_FULL = 0.8;     // share of full (not 2-minute) days a saver quest needs
 const MASTERY = [{n:25, name:'Bronze', ic:'🥉'}, {n:75, name:'Silver', ic:'🥈'}, {n:200, name:'Gold', ic:'🥇'}];   // total done days per habit
 const WRAP_HOUR = 18;             // the Evening wrap-up card shows on the Habits tab from this hour (6 pm)
@@ -1210,7 +1228,7 @@ function sum53(str) {
 // NEW 2.6: friends.partner = the code of the ONE friend you chose as your partner ('' = none).
 //          friends.seen = {code: {l: level, r: rank}} = the level and rank of each friend the last time you looked at the Friends tab (for the level-up spotlight).
 function defaultState() {
-  return { v:2, player:{name:'Player', xp:0}, savers:0, habits:[], rewards:[], rewardText:{}, reflections:[], cel:{}, allDay:'', checkins:{}, journal:{}, friends:{code:'', list:[], partner:'', seen:{}, cheerSeen:{}, cheerSent:{}}, goal:{text:'', date:'', set:''}, goals:[], badges:{}, wrap:'', plan:{day:'', text:''}, intents:{}, askedDay:'', mor:{}, eve:{}, askedRef:'', lastBackup:null, changes:0, bigMoment:false, updatedAt:0 };
+  return { v:2, player:{name:'Player', xp:0, maxLv:1, lost:0}, savers:0, habits:[], rewards:[], rewardText:{}, reflections:[], cel:{}, allDay:'', checkins:{}, journal:{}, friends:{code:'', list:[], partner:'', seen:{}, cheerSeen:{}, cheerSent:{}}, goal:{text:'', date:'', set:''}, goals:[], badges:{}, wrap:'', plan:{day:'', text:''}, intents:{}, brk:[], askedDay:'', mor:{}, eve:{}, askedRef:'', lastBackup:null, changes:0, bigMoment:false, updatedAt:0 };
 }
 function validState(s) { return !!s && typeof s === 'object' && Array.isArray(s.habits); }
 function normalize(raw) {
@@ -1219,6 +1237,9 @@ function normalize(raw) {
   const p = raw.player || {};
   s.player.name = String(p.name || 'Player').trim().slice(0, 24) || 'Player';
   s.player.xp = Math.max(0, Math.floor(Number(p.xp) || 0));
+  // 3.4.0: highest level ever reached (never lower than the level you are on) and the XP taken by broken chains
+  s.player.maxLv = Math.max(1, Math.floor(Number(p.maxLv) || 0), levelOf(s.player.xp));
+  s.player.lost = Math.max(0, Math.floor(Number(p.lost) || 0));
   s.habits = raw.habits.slice(0, MAX_HABITS).map(h => {
     const done = {}, lite = {};
     if (h && h.done && typeof h.done === 'object') {
@@ -1246,6 +1267,9 @@ function normalize(raw) {
     // 3.3.0: difficulty and the day each streak saver was used
     const okK = k => /^\d{4}-\d{2}-\d{2}$/.test(k), lv = x => (DIFF.hasOwnProperty(x) ? x : ''), dk = x => (okK(x) ? x : '');
     const pv = h && h.diffPrev && typeof h.diffPrev === 'object' ? h.diffPrev : null;
+    // 3.4.0: XP taken for a chain that ended on a day {dayKey: {n: XP taken, len: chain length}} (kept for repair), and the last day already judged
+    const pen = {};
+    if (h && h.pen && typeof h.pen === 'object') for (const k of Object.keys(h.pen).sort().slice(-20)) { const e = h.pen[k]; if (okK(k) && e && typeof e === 'object') pen[k] = {n: Math.max(0, Math.floor(Number(e.n) || 0)), len: Math.max(2, Math.floor(Number(e.len) || 2))}; }
     const svd = {};
     if (h && h.svd && typeof h.svd === 'object') for (const k of Object.keys(h.svd)) if (done[k] === 2 && okK(h.svd[k])) svd[k] = h.svd[k];
     // 2.9: minutes of focus time per day (last 400 days kept)
@@ -1273,7 +1297,9 @@ function normalize(raw) {
       diffAt: dk(h && h.diffAt),
       hardSince: dk(h && h.hardSince),
       diffPrev: pv ? {d: lv(pv.d), at: dk(pv.at), hs: dk(pv.hs)} : null,
-      svd: svd
+      svd: svd,
+      pen: pen,
+      chk: dk(h && h.chk)
     };
   });
   // FIX 2.2.0: an empty entry in the rewards list no longer stops the app from loading.
@@ -1288,6 +1314,11 @@ function normalize(raw) {
   s.savers = raw.savers === undefined
     ? s.rewards.reduce((n, r) => n + (TIERS[r.tier - 1] ? TIERS[r.tier - 1].savers : 0), 0)
     : Math.max(0, Math.floor(Number(raw.savers) || 0));
+  // 3.4.0: chains that ended and have not been seen on the Streak broken screen yet
+  s.brk = (Array.isArray(raw.brk) ? raw.brk : []).filter(e => e && typeof e === 'object' && /^\d{4}-\d{2}-\d{2}$/.test(e.k)).slice(-12).map(e => ({
+    id: String(e.id || ''), name: String(e.name || 'Habit').slice(0, 30), ic: ICONS.indexOf(e.ic) >= 0 ? e.ic : '', len: Math.max(2, Math.floor(Number(e.len) || 2)),
+    k: e.k, xp: Math.max(0, Math.floor(Number(e.xp) || 0)), lv0: Math.max(1, Math.floor(Number(e.lv0) || 1))
+  }));
   const rt = raw.rewardText && typeof raw.rewardText === 'object' ? raw.rewardText : {};
   for (const t of TIERS) if (typeof rt[t.n] === 'string' && rt[t.n].trim()) s.rewardText[t.n] = rt[t.n].trim().slice(0, 160);
   // Weekly reflections (new in 2.0). One per week, newest first.
@@ -1484,6 +1515,7 @@ function pumpWrites() {
 // opts.noCount = this save is housekeeping, not a change the person made.
 function save(opts) {
   S.updatedAt = Date.now();
+  trackMax();   // 3.4.0
   if (!(opts && opts.noCount)) S.changes = (S.changes || 0) + 1;
   if (writesLocked) return;
   writeAll(makeRec(S));
@@ -1578,9 +1610,11 @@ async function loadAll() {
     // 2.9.9: un-ticking a day takes its tick XP back, so XP CAN go down legitimately. A safety copy only counts as "more progress"
     // when it is ahead by more than the XP that could have been taken back from the ticks it holds itself (before, tick + un-tick + reopen restored an old copy).
     const takeable = st => st.habits.reduce((n, h) => n + Object.keys(h.xpd || {}).reduce((m, k) => m + (h.xpd[k] || 0), 0), 0);
+    // 3.4.0: XP taken by a broken chain (player.lost) counts as progress already made, so an older safety copy never undoes a loss.
+    const gross = st => st.player.xp + (st.player.lost || 0);
     const lost = snaps
-      .filter(s => s.state.player.xp - best.state.player.xp > takeable(s.state) || s.state.rewards.length > best.state.rewards.length)
-      .sort((a, b) => (b.state.player.xp - a.state.player.xp) || (b.at - a.at))[0];
+      .filter(s => gross(s.state) - gross(best.state) > takeable(s.state) || s.state.rewards.length > best.state.rewards.length)
+      .sort((a, b) => (gross(b.state) - gross(a.state)) || (b.at - a.at))[0];
     if (lost) return {state:lost.state, status:'recovered', app:lost.app};
     return {state:best.state, status:'ok', app:best.app};
   }
@@ -1819,6 +1853,153 @@ function openRepair(id) {
     <p class="hint">Oldest day first. Savers reach ${SAVER_BACK} days back. A saved day keeps the streak alive but does not add to it. A saver can be taken back only on the day you used it.</p>`);
 }
 const todayXp = () => { const tk = dkey(new Date()); return S.habits.reduce((n, h) => n + ((h.xpd && h.xpd[tk]) || 0), 0); };
+
+/* ---- NEW 3.4.0: losing a chain, Max level, live title, "Streak broken" screen ---- */
+// A chain of 2 or more days that ends takes XP: the habit's tick XP x (LOSS_BASE + chain length, at most LOSS_CAP). It comes off the XP bar; when the bar is empty the level drops.
+// A streak saver used within SAVER_BACK days gives the XP back (settlePen). Ticking a day that was already judged does NOT bring the chain back: only a saver does.
+// player.lost = XP taken this way (added to XP when safety copies are compared, so recovery never undoes a loss). player.maxLv = highest level ever. S.brk = chains not shown yet.
+function trackMax() { const L = levelOf(S.player.xp); if (L > (S.player.maxLv || 1)) S.player.maxLv = L; }
+const maxLevel = () => Math.max(S.player.maxLv || 1, levelOf(S.player.xp));
+const streakNow = () => Math.max(0, ...S.habits.map(currentStreak));
+const titleFor = n => { let t = ''; for (const x of TIERS) if (n >= x.days) t = x.title; return t; };
+// The best title you ever earned: from your longest chain ever, or the highest quest you cleared.
+function peakTitle() {
+  const top = Math.max(0, ...S.habits.map(h => h.claimed)), byRun = titleFor(bestStreak()), byClaim = top ? TIERS[top - 1].title : '';
+  const ix = t => TIERS.findIndex(x => x.title === t);
+  return ix(byRun) >= ix(byClaim) ? (byRun || 'Newcomer') : byClaim;
+}
+// The title you hold right now: from your longest chain that is still alive. It drops when the chain breaks.
+function liveTitle() { return titleFor(streakNow()) || (peakTitle() === 'Newcomer' ? 'Newcomer' : 'Rebuilding'); }
+const lossRange = d => (DIFF[d].xp * (LOSS_BASE + 2)) + ' to ' + (DIFF[d].xp * (LOSS_BASE + LOSS_CAP));
+const lossGuide = () => `<p><b>Losing a chain.</b> When a chain of 2 or more days ends, XP is taken off your bar, more for a longer chain: Easy ${lossRange('e')}, Medium ${lossRange('m')}, Hard ${lossRange('h')}, Very hard ${lossRange('v')}. When the bar is empty, you drop a level. A streak saver used within ${SAVER_BACK} days gives the XP back. Your max level is never taken away, and your title follows your longest chain right now.</p>`;
+// Returns XP back for every judged day that is done now (a saver was used) and drops those chains from the not-seen list.
+function settlePen(h) {
+  let back = 0;
+  if (h.pen) for (const k of Object.keys(h.pen)) if (h.done[k]) { back += h.pen[k].n; delete h.pen[k]; }
+  if (back) { S.player.xp += back; S.player.lost = Math.max(0, (S.player.lost || 0) - back); }
+  S.brk = (S.brk || []).filter(e => { const x = findHabit(e.id); return !x || !!(x.pen && x.pen[e.k]); });
+  return back;
+}
+// Looks at every day that has passed since the last look. A scheduled day with nothing done that ends a chain of 2+ days takes XP.
+// The first time 3.4.0 sees a habit, the past is not judged. Returns true when something was written.
+function checkBroken() {
+  if (ui.rescue || writesLocked) return false;
+  trackMax();
+  const t = new Date(), yk = dkey(addDays(t, -1)), oldest = dkey(addDays(t, -400));
+  let changed = false;
+  for (const h of S.habits) {
+    if (!h.pen) h.pen = {};
+    if (!h.chk) { h.chk = yk; changed = true; continue; }
+    if (h.chk >= yk) continue;
+    for (let d = addDays(parseKey(h.chk < oldest ? oldest : h.chk), 1); dkey(d) <= yk; d = addDays(d, 1)) {
+      const k = dkey(d);
+      if (k < h.created || h.done[k] || h.pen[k] || !isSched(h, d)) continue;
+      const len = runBack(h, addDays(d, -1));
+      if (len < 2) continue;
+      const L0 = levelOf(S.player.xp);
+      const take = Math.min(diffOf(h).xp * (LOSS_BASE + Math.min(len, LOSS_CAP)), S.player.xp);
+      S.player.xp -= take; S.player.lost = (S.player.lost || 0) + take;
+      h.pen[k] = {n: take, len: len};
+      S.brk.push({id: h.id, name: h.name, ic: h.icon || '', len: len, k: k, xp: take, lv0: L0});
+    }
+    h.chk = yk; changed = true;
+    const ks = Object.keys(h.pen).sort(); for (let i = 0; i < ks.length - 20; i++) delete h.pen[ks[i]];
+  }
+  if (S.brk.length > 12) S.brk = S.brk.slice(-12);
+  if (changed) save({noCount: true});
+  return changed;
+}
+// The scheduled days, from the first missed day up to yesterday, that a saver would have to cover to reconnect the chain.
+function brokenNeed(h, k) {
+  const out = [], yk = dkey(addDays(new Date(), -1));
+  for (let d = parseKey(k); dkey(d) <= yk; d = addDays(d, 1)) {
+    if (!isSched(h, d)) continue;
+    if (h.done[dkey(d)]) break;
+    out.push(dkey(d));
+  }
+  return out;
+}
+function brkRepairInfo(e) {
+  const h = findHabit(e.id);
+  if (!h) return {ok: false, need: 0, why: ''};
+  if (S.savers < 1) return {ok: false, need: 0, why: 'No streak savers left'};
+  const days = brokenNeed(h, e.k);
+  if (!days.length || chainBefore(h, e.k) < 1) return {ok: false, need: 0, why: ''};
+  if (!days.every(saverDayOk)) return {ok: false, need: days.length, why: 'Too long ago to repair (savers reach back ' + SAVER_BACK + ' days)'};
+  if (days.length > S.savers) return {ok: false, need: days.length, why: 'It needs ' + days.length + ' savers to reconnect'};
+  return {ok: true, need: days.length, why: ''};
+}
+const brkDay = k => parseKey(k).toLocaleDateString(undefined, {weekday: 'short', day: 'numeric', month: 'short'});
+let brkTimer = 0;
+// Waits (checking every 3 seconds) while another pop-up or moment is on screen, so the chain is never skipped.
+function showBroken() {
+  clearTimeout(brkTimer);
+  if (!S.brk || !S.brk.length || ui.rescue || writesLocked || document.hidden) return;
+  if ($('#overlay').classList.contains('show') || $('#moment')) { brkTimer = setTimeout(showBroken, 3000); return; }
+  brokenScreen(S.brk, {});
+}
+// The full-screen moment. items = [{id, name, ic, len, k, xp, lv0}]. o.preview = a demo that changes nothing.
+function brokenScreen(items, o) {
+  o = o || {};
+  const old = $('#moment'); if (old) { momTimers.forEach(clearTimeout); momTimers = []; old.remove(); }
+  momDone = null;
+  const cur = levelOf(S.player.xp), from = items[0].lv0 || cur, total = items.reduce((n, e) => n + e.xp, 0), one = items.length === 1, e0 = items[0];
+  const pv = o.preview ? ' data-p="1"' : '';
+  const chips = [total ? '−' + total + ' XP' : 'XP already at 0'];
+  if (cur < from) chips.push('Level ' + from + ' → ' + cur);
+  if (cur < from && rankOf(cur) !== rankOf(from)) chips.push('Rank ' + rankOf(from) + ' → ' + rankOf(cur));
+  chips.push('Max level ' + maxLevel());
+  const inf = one ? (o.preview ? {ok: true, need: 1, why: ''} : brkRepairInfo(e0)) : null;
+  let act, line;
+  if (one) {
+    act = (inf.ok ? `<button class="btn mom-btn" data-action="brkrepair" data-id="${esc(e0.id)}" data-day="${e0.k}"${pv}>Repair with ${inf.need > 1 ? inf.need + ' savers' : 'saver'}</button>` : '')
+      + `<button class="btn${inf.ok ? ' ghost' : ''} mom-btn" data-action="brkdone"${pv}>Rebuild</button>`;
+    line = o.preview ? 'This is only a preview. Nothing in your progress was changed.'
+      : inf.ok ? 'Use ' + inf.need + ' streak saver' + (inf.need > 1 ? 's' : '') + ' to keep the chain' + (e0.xp ? ' and get ' + e0.xp + ' XP back' : '') + ', or rebuild from day 1.'
+      : (inf.why ? inf.why + '. ' : '') + 'Start a new chain today. Your max level stays on your profile.';
+  } else {
+    const rows = items.map(e => {
+      const r = brkRepairInfo(e);
+      return `<div class="brk-row"><div class="brk-n"><b>${e.ic ? esc(e.ic) + ' ' : ''}${esc(e.name)}</b><small>${e.len}-day chain · −${e.xp} XP${r.why ? ' · ' + esc(r.why) : ''}</small></div>${r.ok ? `<button class="btn sm" data-action="brkrepair" data-id="${esc(e.id)}" data-day="${e.k}">Repair · ${r.need} saver${r.need > 1 ? 's' : ''}</button>` : ''}</div>`;
+    }).join('');
+    act = `<div class="brk-rows">${rows}</div><button class="btn mom-btn" data-action="brkdone">Rebuild</button>`;
+    line = 'Repair what you can with a streak saver, or rebuild from day 1. Your max level stays on your profile.';
+  }
+  const m = document.createElement('div');
+  m.id = 'moment'; m.className = 'mom brk';
+  m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-label', 'Streak broken');
+  m.innerHTML = `<div class="mom-stage"><i class="mom-ring"></i><i class="mom-ring r2"></i><svg class="brk-fl" viewBox="0 0 24 24" aria-hidden="true">${FLAME}<path class="crack" d="M13.6 4.2 L10.4 11 L13.4 13.8 L9.9 20.4"/></svg></div>
+    <div class="mom-card">
+      <div class="mom-lbl">Streak broken</div>
+      <h2 class="mom-title">${one ? e0.len + '-day chain ended' : items.length + ' chains ended'}</h2>
+      <div class="mom-s1">${one ? (e0.ic ? esc(e0.ic) + ' ' : '') + esc(e0.name) + ' · missed ' + esc(brkDay(e0.k)) : esc(items.map(e => e.name).join(', '))}</div>
+      <div class="mom-chips">${chips.map(c => '<span>' + esc(c) + '</span>').join('')}</div>
+      <p class="mom-p">${esc(line)}</p>
+      <div class="brk-act">${act}</div>
+    </div>`;
+  document.body.appendChild(m);
+  if (!canFx()) { m.classList.add('boom', 'in'); return; }
+  momAt(() => { m.classList.add('boom'); try { if (navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate([60, 50, 140]); } catch (e) {} }, 250);
+  momAt(() => m.classList.add('in'), 900);
+}
+function brkRepair(id, k) {
+  const h = findHabit(id); if (!h) return;
+  const inf = brkRepairInfo({id: id, k: k});
+  if (!inf.ok) { toast(inf.why || 'This chain cannot be repaired.'); return; }
+  const days = brokenNeed(h, k), L0 = levelOf(S.player.xp);
+  if (!h.svd) h.svd = {};
+  for (const x of days) { h.done[x] = 2; h.svd[x] = dkey(new Date()); S.savers -= 1; }
+  const back = settlePen(h);
+  save(); render();
+  if (levelOf(S.player.xp) !== L0) syncFriends(true);
+  if (S.brk.length) brokenScreen(S.brk, {});
+  else { closeMoment(); setTimeout(maybeAskIntent, 500); }
+  toast('Chain repaired. ' + days.length + ' saver' + (days.length > 1 ? 's' : '') + ' used' + (back ? ', ' + back + ' XP back.' : '.'));
+}
+function brkDone(preview) {
+  if (!preview) { S.brk = []; ui.tab = 'habits'; save({noCount: true}); closeMoment(); render(); setTimeout(maybeAskIntent, 500); setTimeout(maybeAskReflect, 900); }
+  else closeMoment();
+}
 
 /* ---- NEW 2.7.0: streak flame ---- */
 // A flame appears from a 3-day streak. 3-6 days: small orange. 7-29: bigger red-orange. 30+: blue-white (hottest).
@@ -2285,8 +2466,7 @@ function partnerCard() {
 function viewHabits() {
   const L = levelOf(S.player.xp), a = lvlStart(L), b = lvlStart(L + 1);
   const pct = Math.round((S.player.xp - a) / (b - a) * 100);
-  const top = Math.max(0, ...S.habits.map(h => h.claimed));
-  const title = top ? TIERS[top - 1].title : 'Newcomer';
+  const title = liveTitle(), M = maxLevel();   // 3.4.0: the title follows your longest chain right now
   let html = `
   <section class="panel player" data-action="profile" role="button" tabindex="0" aria-label="Open your profile card">
     ${hxHtml(rankOf(L), 62)}
@@ -2297,7 +2477,7 @@ function viewHabits() {
       <div class="xp-txt">XP ${S.player.xp.toLocaleString()} / ${b.toLocaleString()}</div>
       <div class="sv-line">${SHIELD}Streak savers · ${S.savers}</div>
     </div>
-    <div class="p-lv"><small>LV</small><b>${L}</b></div>
+    <div class="p-lv"><small>LV</small><b>${L}</b>${M > L ? '<em class="p-max">MAX ' + M + '</em>' : ''}</div>
   </section>`;
   html += cheerSpotHtml();   // 2.9: a friend cheered you on
   html += partnerCard();
@@ -2780,6 +2960,7 @@ function viewSystem() {
     <button class="btn ghost block" data-action="info">Levels &amp; ranks info</button>
     <button class="btn ghost block" data-action="wrap" style="margin-top:10px">Evening wrap-up</button>
     <div class="fbtns" style="margin-top:10px"><button class="btn ghost block" data-action="prevlv">Preview level-up</button><button class="btn ghost block" data-action="prevrank">Preview rank-up</button></div>
+    <button class="btn ghost block" data-action="prevbrk" style="margin-top:10px">Preview streak broken</button>
   </section>
 
   ${remindersSection()}
@@ -3527,15 +3708,15 @@ function yearPoster(y) {
 }
 function profilePoster() {
   const L = levelOf(S.player.xp), r = rankOf(L), P = posterBase(1080, 1350, r), c = P.c;
-  const top = Math.max(0, ...S.habits.map(h => h.claimed)), title = top ? TIERS[top - 1].title : 'Newcomer';
+  const title = liveTitle(), peak = peakTitle();   // 3.4.0
   drawHex(c, 540, 330, 300, r);
   posterText(c, S.player.name, 540, 600, 80, '#fff', 800, 'center');
   posterText(c, 'Level ' + L + ' · Rank ' + r + ' ' + RANK_NAMES[r], 540, 660, 36, '#c9cfe6', 700, 'center');
-  posterText(c, 'Title · ' + title, 540, 712, 28, '#8f96b2', 600, 'center');
+  posterText(c, 'Title · ' + title + (peak !== title ? ' · Peak ' + peak : ''), 540, 712, 28, '#8f96b2', 600, 'center');
   const a = lvlStart(L), b = lvlStart(L + 1), p = Math.max(0, Math.min(1, (S.player.xp - a) / (b - a)));
   rr(c, 190, 760, 700, 18, 9); c.fillStyle = 'rgba(255,255,255,.1)'; c.fill();
   rr(c, 190, 760, Math.max(18, 700 * p), 18, 9); c.fillStyle = (RANK_COL[r] || RANK_COL.E)[0]; c.fill();
-  posterBox(c, 60, 840, 300, 190, String(bestStreak()), 'Best streak'); posterBox(c, 390, 840, 300, 190, String(totalDone()), 'Days done'); posterBox(c, 720, 840, 300, 190, BADGES.filter(x => S.badges[x.id]).length + '/' + BADGES.length, 'Badges');
+  posterBox(c, 60, 840, 225, 190, String(maxLevel()), 'Max level'); posterBox(c, 305, 840, 225, 190, String(bestStreak()), 'Best streak'); posterBox(c, 550, 840, 225, 190, String(totalDone()), 'Days done'); posterBox(c, 795, 840, 225, 190, BADGES.filter(x => S.badges[x.id]).length + '/' + BADGES.length, 'Badges');
   const bw = 200, gap = (960 - bw * 4) / 3;
   BADGES.forEach((bd, i) => {
     const got = !!S.badges[bd.id], cx = 60 + i * (bw + gap) + bw / 2;
@@ -3562,15 +3743,15 @@ function shareCanvas(cv, fname, title) {
 /* ---- Profile card ---- */
 function openProfile() {
   const L = levelOf(S.player.xp), a = lvlStart(L), b = lvlStart(L + 1), pct = Math.round((S.player.xp - a) / (b - a) * 100), r = rankOf(L);
-  const top = Math.max(0, ...S.habits.map(h => h.claimed)), title = top ? TIERS[top - 1].title : 'Newcomer';
+  const title = liveTitle(), peak = peakTitle();   // 3.4.0
   const nx = RANKS.find(x => x.min > L), best = bestStreak();
   const bd = BADGES.map(x => { const got = S.badges[x.id]; return `<div class="pf-b${got ? '' : ' lock'}" title="${esc(x.name)}"><span class="bdg-ic">${got ? x.ic : '🔒'}</span><small>${esc(x.name.replace(' ×5', ''))}</small></div>`; }).join('');
   showModal(`
-    <div class="pf-top">${hxHtml(r, 108)}<div class="pf-name">${esc(S.player.name)}</div><div class="pf-sub">Level ${L} · Rank ${r} ${RANK_NAMES[r]}</div><div class="pf-ttl">Title · ${esc(title)}</div></div>
+    <div class="pf-top">${hxHtml(r, 108)}<div class="pf-name">${esc(S.player.name)}</div><div class="pf-sub">Level ${L} · Rank ${r} ${RANK_NAMES[r]}</div><div class="pf-ttl">Title · ${esc(title)}${peak !== title ? ' · Peak ' + esc(peak) : ''}</div></div>
     <div class="pf-body">
       <div class="bar"><i style="width:${pct}%"></i></div>
       <div class="xpl"><span>${S.player.xp.toLocaleString()} XP</span><span>${nx ? (nx.min - L) + ' levels to Rank ' + nx.l : 'Top rank reached'}</span></div>
-      <div class="pf-stats"><div class="pf-st"><b><span class="sn">${best >= 3 ? flameHtml({done: {[dkey(new Date())]: 1}, days: []}, best) : ''}${best}</span></b><small>Best streak</small></div><div class="pf-st"><b>${totalDone()}</b><small>Days done</small></div><div class="pf-st"><b>${BADGES.filter(x => S.badges[x.id]).length}/${BADGES.length}</b><small>Badges</small></div></div>
+      <div class="pf-stats"><div class="pf-st"><b>${maxLevel()}</b><small>Max level</small></div><div class="pf-st"><b><span class="sn">${best >= 3 ? flameHtml({done: {[dkey(new Date())]: 1}, days: []}, best) : ''}${best}</span></b><small>Best streak</small></div><div class="pf-st"><b>${totalDone()}</b><small>Days done</small></div><div class="pf-st"><b>${BADGES.filter(x => S.badges[x.id]).length}/${BADGES.length}</b><small>Badges</small></div></div>
       <div class="pf-bdgs">${bd}</div>
       <div class="actions" style="margin-top:20px"><button class="btn" data-action="pshare">Share card</button><button class="btn ghost" data-action="close">Close</button></div>
     </div>`, 'prof rk-' + r, true);
@@ -3752,7 +3933,7 @@ function maybeAskIntent() {
   if (ui.rescue || writesLocked || document.hidden || !S.habits.length) return;
   const tk = dkey(new Date()), hr = new Date().getHours();
   if (S.askedDay === tk || S.intents[tk] || hr >= INTENT_BEFORE || hr < 4) return;
-  if ($('#overlay').classList.contains('show')) return;
+  if ($('#overlay').classList.contains('show') || $('#moment')) return;
   openIntent();
 }
 // NEW 3.0.5: every Sunday Habsys offers the weekly reflection once (after the morning check-in, never on top of another pop-up).
@@ -4125,6 +4306,7 @@ function openInfo() {
     <div class="reward"><b>Your status</b>Level ${L} · Rank ${cur}<br>${S.player.xp.toLocaleString()} XP · ${need.toLocaleString()} XP to Level ${L + 1}</div>
     <p>XP comes from two places. Clearing a quest (keeping one habit going for a streak) gives the big XP. Each daily tick gives a small bit by difficulty: Easy ${DIFF.e.xp}, Medium ${DIFF.m.xp}, Hard ${DIFF.h.xp}, Very hard ${DIFF.v.xp} XP for a full day, and ${XP_LITE} XP for the 2-minute version of any habit. Quest XP is half for Easy, 1.5 times for Hard and double for Very hard. Un-ticking takes that XP back. The levels still reward real consistency, because the big jumps come from quests.</p>
     <p>Levels get harder as you climb. Level 1 to 2 takes ${cost(2)} XP, and every level after that needs ${LV_STEP} XP more than the one before. Level 49 to 50 takes ${cost(50)} XP, and Level 364 to 365 takes ${cost(365)} XP. There is no maximum level.</p>
+    ${lossGuide()}
     <div class="mini">Ranks</div><div class="grp">${ranks}</div>
     <div class="mini">XP needed in total</div><div class="grp">${marks}</div>
     <p class="small">Streak savers are explained in the Vault tab.</p>
@@ -4524,6 +4706,7 @@ function markDone(id, k, lite, quiet) {
   const h = findHabit(id); if (!h) return 0;
   const tk = dkey(new Date()), yk = dkey(addDays(new Date(), -1));
   if ((k !== tk && k !== yk) || h.done[k]) return 0;
+  if (h.pen && h.pen[k]) { if (!quiet) toast('That chain already ended. Only a streak saver can repair it.'); return 0; }   // 3.4.0
   if (h.task) {
     lite = false;
     if (k === tk && !h.note) { toast(quiet ? 'Write today\'s task on the habit card first.' : 'Write today\'s task first.'); if (!quiet) openNote(id); return 0; }
@@ -4586,15 +4769,19 @@ function useSaver(id, k) {
   if (!h.svd) h.svd = {};
   h.svd[k] = dkey(new Date());
   S.savers -= 1;
+  const back = settlePen(h);   // 3.4.0: XP taken for this chain comes back
   afterChange(id, before);
-  toast('Streak saver used. Your streak is protected.');
+  toast('Streak saver used. Your streak is protected.' + (back ? ' ' + back + ' XP back.' : ''));
   setTimeout(() => badgeToast(awardBadges()), 2700);
 }
 function returnSaver(id, k) {
   const h = findHabit(id); if (!h || !canReturnSaver(h, k)) return;
   delete h.done[k];
   if (h.svd) delete h.svd[k];
-  S.savers += 1; save(); render(); toast('Streak saver returned.');
+  S.savers += 1;
+  if (h.chk) { h.chk = dkey(addDays(parseKey(k), -1)); checkBroken(); }   // 3.4.0: the chain is broken again, so it is judged again
+  save(); render(); toast('Streak saver returned.');
+  setTimeout(showBroken, 400);
 }
 function toggleDay(id, k) {
   const h = findHabit(id); if (!h) return;
@@ -4786,11 +4973,11 @@ const actions = {
       if (isTask) {
         const te = $('#htask'), task = te ? (te.value || '').trim().slice(0, MAX_NOTE) : '';
         if (!task) { toast('Write today\'s task.'); return; }
-        S.habits.push({id: uid(), name, created: dkey(new Date()), done: {}, lite: {}, mini: '', note: task, identity: '', days: [], claimed: 0, task: true, tlog: {}, icon: icon, xpd: {}});
+        S.habits.push({id: uid(), name, created: dkey(new Date()), done: {}, lite: {}, mini: '', note: task, identity: '', days: [], claimed: 0, task: true, tlog: {}, icon: icon, xpd: {}, chk: dkey(new Date())});
       } else {
         const picked = Array.from(document.querySelectorAll('#overlay .dchip.on')).map(c => Number(c.dataset.d)).sort((a, b) => a - b);
         const idEl = $('#hid'), identity = idEl ? (idEl.value || '').trim().slice(0, MAX_ID) : '';
-        S.habits.push({id: uid(), name, created: dkey(new Date()), done: {}, lite: {}, mini: '', note: '', identity: identity, days: picked.length === 7 ? [] : picked, claimed: 0, icon: icon, xpd: {}});
+        S.habits.push({id: uid(), name, created: dkey(new Date()), done: {}, lite: {}, mini: '', note: '', identity: identity, days: picked.length === 7 ? [] : picked, claimed: 0, icon: icon, xpd: {}, chk: dkey(new Date())});
       }
       setDiff(S.habits[S.habits.length - 1], diff);
       S.bigMoment = true; askPersist();
@@ -4863,6 +5050,9 @@ const actions = {
   yday: el => openYearDay(el.dataset.day),
   yshare: () => shareCanvas(yearPoster(ui.yr), 'habsys-' + ui.yr + '-in-pixels.png', ui.yr + ' in pixels'),
   momclose: closeMoment,
+  brkrepair: el => { if (el.dataset.p) { toast('Preview only. Nothing was changed.'); return; } brkRepair(el.dataset.id, el.dataset.day); },
+  brkdone: el => brkDone(!!el.dataset.p),
+  prevbrk: () => { const L = levelOf(S.player.xp); brokenScreen([{id: '', name: 'Reading', ic: '📚', len: 22, k: dkey(addDays(new Date(), -1)), xp: 36, lv0: L + 1}], {preview: true}); },
   prevlv: () => { const L = levelOf(S.player.xp); levelScreen(L, L + 1, {preview: true, r0: rankOf(L), r1: rankOf(L)}); },
   prevrank: () => {
     const i = Math.min(RANKS.length - 1, Math.max(1, RANKS.findIndex(x => x.l === rankOf(levelOf(S.player.xp))) + 1));
@@ -4930,7 +5120,7 @@ document.addEventListener('keydown', e => {
 /* new day / back to app => refresh */
 function refreshIfNewDay() {
   const k = dkey(new Date());
-  if (k !== ui.day) { commitInput(); ui.day = k; ui.wrap = null; let got = []; if (!ui.rescue) { snapshot('daily'); if (!writesLocked) got = awardBadges(); } render(); badgeToast(got); setTimeout(maybeAskIntent, 400); setTimeout(maybeAskReflect, 1200); }   // 2.7: a week that just ended can earn Perfect week
+  if (k !== ui.day) { commitInput(); ui.day = k; ui.wrap = null; let got = []; if (!ui.rescue) { if (!writesLocked) checkBroken(); snapshot('daily'); if (!writesLocked) got = awardBadges(); } render(); badgeToast(got); showBroken(); setTimeout(maybeAskIntent, 400); setTimeout(maybeAskReflect, 1200); }   // 2.7: a week that just ended can earn Perfect week
 }
 // If another window of the app saved newer data, take it instead of overwriting it with old data.
 function adoptNewer() {
@@ -4943,7 +5133,7 @@ document.addEventListener('visibilitychange', () => {
   if (!$('#overlay').classList.contains('show')) render();   // do not redraw underneath an open popup
   syncFriends();
   focusCheck();   // 2.9: a focus timer may have finished while the iPad slept
-  clearBadge(); remindSoon(); maybeAskIntent(); setTimeout(maybeAskReflect, 300);   // 2.8: coming back clears the reminder badge, refreshes the reminder status and asks the morning question
+  showBroken(); clearBadge(); remindSoon(); maybeAskIntent(); setTimeout(maybeAskReflect, 300);   // 2.8: coming back clears the reminder badge, refreshes the reminder status and asks the morning question
 });
 window.addEventListener('pagehide', () => { if (ui.tab === 'friends') ackFriends(); flush(); });
 window.addEventListener('online', () => { syncFriends(true); remindSoon(); });
@@ -5090,10 +5280,12 @@ async function boot() {
     reconcileSeen();   // 2.6: friends with no "last seen" yet start from the cards saved on this device
     const caught = r.status === 'ok' || r.status === 'recovered' ? awardBadges(true) : [];   // 2.7: badges already earned in your history are recorded quietly
     if (r.status === 'ok' && r.app !== APP_VERSION) snapshot('upgrade');  // copy of the data exactly as the older version left it
+    checkBroken();   // 3.4.0: chains that ended while the app was closed take their XP now
     save({noCount:true});   // writes all three copies, which also repairs any damaged one
     snapshot('daily');
     askPersist();
     render(); playIn(0);
+    showBroken();   // 3.4.0: the Streak broken screen comes before the morning question
     if (r.status === 'recovered') toast('Your progress was restored from a safety copy.');
     else if (caught.length) toast(caught.length === 1 ? 'Badge found in your history: ' + caught[0].name : caught.length + ' badges found in your history. See the Vault.');
     syncFriends();   // 2.5: share your card and fetch your friends' cards in the background
