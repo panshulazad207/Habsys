@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Habsys</title>
 <meta name="theme-color" content="#07080f">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icon-180.png?v=199">
 <link rel="icon" type="image/png" href="icon-192.png?v=199">
 <style>
-/* ===== Habsys 3.4.0: losing a chain of 2+ days costs XP (and can drop a level), Max level on the profile card, a live title from your current longest chain, a full-screen Streak broken moment with Repair or Rebuild. 3.3.0: habit difficulty, new XP and saver rules, 7-day streak repair, habit mastery. 3.2.0: Aurora premium look (colours, buttons, streak, tab bar; block at the end of this style). Earlier: 3.1.0 Surprise bonus (a rare lucky tick) and the Perfect day chest. Everything else as in 3.0.6 ===== */
+/* ===== Habsys 3.5.0: no zooming and no website-only behaviour (hover, cursor, keyboard focus ring, right-click menu, image drag). 3.4.0: losing a chain of 2+ days costs XP (and can drop a level), Max level on the profile card, a live title from your current longest chain, a full-screen Streak broken moment with Repair or Rebuild. 3.3.0: habit difficulty, new XP and saver rules, 7-day streak repair, habit mastery. 3.2.0: Aurora premium look (colours, buttons, streak, tab bar; block at the end of this style). Earlier: 3.1.0 Surprise bonus (a rare lucky tick) and the Perfect day chest. Everything else as in 3.0.6 ===== */
 .chest{position:relative;width:96px;height:96px;margin:0 auto}
 .chest svg{width:96px;height:96px;overflow:visible;filter:drop-shadow(0 6px 18px rgba(255,200,90,.35))}
 .chest .lid{transform-origin:10px 30px;animation:chestLid .9s .25s cubic-bezier(.3,1.4,.5,1) forwards}
@@ -60,10 +60,10 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
     radial-gradient(560px 420px at 0% 78%,rgba(60,120,255,.05),transparent 70%),
     linear-gradient(180deg,#0d0f16 0%,#0a0b10 100%);
   transform:translateZ(0)}
-button,input,textarea{font:inherit;color:inherit;touch-action:manipulation}
+button,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer;border:0;background:none;padding:0}
 input,textarea{-webkit-user-select:text;user-select:text;caret-color:var(--blue2)}
-button:focus-visible,.input:focus-visible{outline:2px solid var(--blue2);outline-offset:3px}
+button:focus-visible{outline:none}
 
 #app{position:relative;z-index:1;max-width:760px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 16px) 18px calc(env(safe-area-inset-bottom) + 120px)}
 
@@ -565,21 +565,6 @@ textarea.input.sm{min-height:76px}
 .win .note{margin:0}
 .win .jr p{margin:0;font-size:15px;color:var(--white)}
 
-/* trackpad / mouse on iPad: gentle hover feedback (does nothing on touch) */
-@media (hover:hover){
-  .btn:hover{filter:brightness(1.08)}
-  .btn.ghost:hover{background:rgba(255,255,255,.12);filter:none}
-  .box.open:hover{transform:scale(1.05)}
-  .h-more:hover{background:var(--surface3);color:var(--white)}
-  .chip:hover:not(.on){color:var(--white);background:var(--surface2)}
-  .tab:hover:not(.on){color:var(--white)}
-  .add:hover:not(.full){background:rgba(255,255,255,.035)}
-  .t-row:hover{background:var(--surface3)}
-  .arr-btn:hover:not(:disabled){background:rgba(255,255,255,.14)}
-  .ci-b:hover:not(.on){background:rgba(255,255,255,.12);color:var(--white)}
-  .cibtn:hover{background:var(--surface2)}
-  .jr:hover{background:var(--surface3)}
-}
 @media (min-width:700px){
   #app{padding-left:26px;padding-right:26px}
   .box{font-size:16px}
@@ -700,7 +685,6 @@ textarea.input.sm{min-height:76px}
 .h-ins{width:40px;height:40px;flex:none;display:grid;place-items:center;border-radius:50%;background:var(--surface2);border:1px solid var(--hair);color:var(--muted);transition:background .2s,color .2s,transform .2s var(--spring)}
 .h-ins svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .h-ins:active{background:var(--surface3);color:var(--white);transform:scale(.9)}
-@media (hover:hover){.h-ins:hover{background:var(--surface3);color:var(--white)}}
 .goal{display:block;width:100%;margin-bottom:18px;padding:16px 18px 18px;border-radius:24px;text-align:left;border-color:rgba(110,231,183,.28);background:linear-gradient(135deg,rgba(110,231,183,.1),rgba(60,180,140,.03)),var(--surface)}
 .goal .tag{display:block;margin-bottom:3px;font-weight:700;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:#6ee7b7}
 .goal.empty{border-style:dashed;transition:transform .22s var(--spring)}
@@ -1018,6 +1002,11 @@ h2.sec::before{width:4px;height:22px;background:linear-gradient(180deg,#f3dfb2,#
 .p-lv .p-max{display:block;margin-top:3px;font-family:var(--body);font-style:normal;font-weight:700;font-size:10.5px;letter-spacing:.14em;color:rgba(255,255,255,.62)}
 .pf-stats{grid-template-columns:repeat(4,1fr)}
 .pf-st b{font-size:24px}
+/* ===== 3.5.0: app feel. No pinch or double-tap zoom, no mouse cursor shapes, no image dragging ===== */
+html,body,*{touch-action:pan-x pan-y}
+html *{cursor:default!important}
+html input,html textarea{cursor:text!important}
+img,svg,canvas{-webkit-user-drag:none;user-drag:none}
 </style>
 </head>
 <body>
@@ -1072,7 +1061,7 @@ h2.sec::before{width:4px;height:22px;background:linear-gradient(180deg,#f3dfb2,#
 'use strict';
 
 /* ============ constants ============ */
-const APP_VERSION = '3.4.0';
+const APP_VERSION = '3.5.0';
 // 2.5.0: Friends. These two values come from your free Firebase project (they are an address, not a password).
 // While they still say PASTE..., the Friends tab explains that it is not switched on yet and the rest of the app works as before.
 const FB_API_KEY = 'AIzaSyCCW0tJgzxmgOoOf304Q6elV-D18ZyH0AM', FB_PROJECT = 'habsys-9977a';
@@ -5298,6 +5287,14 @@ async function boot() {
     render(); playIn(0);
   }
 }
+// 3.5.0: the screen can never be zoomed (pinch, double tap, trackpad pinch, Cmd/Ctrl + - 0) and has no website-style right-click menu or image dragging.
+['gesturestart','gesturechange','gestureend'].forEach(t => document.addEventListener(t, e => e.preventDefault(), {passive:false}));
+document.addEventListener('touchmove', e => { if (e.touches && e.touches.length > 1) e.preventDefault(); }, {passive:false});
+document.addEventListener('dblclick', e => { if (!(e.target.closest && e.target.closest('input,textarea'))) e.preventDefault(); }, {passive:false});
+document.addEventListener('wheel', e => { if (e.ctrlKey) e.preventDefault(); }, {passive:false});
+document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && ['+','=','-','_','0'].includes(e.key)) e.preventDefault(); });
+document.addEventListener('contextmenu', e => { if (!(e.target.closest && e.target.closest('input,textarea'))) e.preventDefault(); });
+document.addEventListener('dragstart', e => e.preventDefault());
 boot();
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
